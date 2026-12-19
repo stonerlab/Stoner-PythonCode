@@ -129,10 +129,10 @@ commands in [the developer guide](../doc/UserGuide/developer.rst).
 ## Planned API work
 
 - [ ] Follow
-  [RELEASE_0_12_PLAN.md](../doc/development/plans/RELEASE_0_12_PLAN.md): API
-  beta API lock at 0.12.0b1, allowing only small compatible additions, then full
-  API freeze/bug fixes only for RC. Preserve the documented compatibility policy
-  and cumulative migration guide. Existing published tags remain immutable.
+  [RELEASE_0_12_PLAN.md](../doc/development/plans/RELEASE_0_12_PLAN.md).
+  Prepare `0.12.0rc1` on `devel`, complete the full API freeze review and
+  validate the exact candidate. At production cutover, rotate `stable` to
+  `0.11.x` and `devel` to `stable`.
 - [ ] Follow [STRING_ENUM_PLAN.md](../doc/development/plans/STRING_ENUM_PLAN.md)
   for public string-valued
   choice arguments. Start with fitting outputs, retain supported string calls,

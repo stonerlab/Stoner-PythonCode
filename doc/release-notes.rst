@@ -1,8 +1,12 @@
 Release notes
 =============
 
-Unreleased
-----------
+0.12.0rc1 (unreleased)
+----------------------
+
+The first 0.12 release candidate is in preparation. See
+:doc:`UserGuide/upgrade` for the cumulative 0.10/0.11 migration and the
+compatibility policy established in 0.12.0b1.
 
 - Stoner file dialogs and image clipboard actions use Matplotlib's selected Qt
   binding. Range selection processes GUI events on the calling thread and
@@ -16,6 +20,8 @@ Unreleased
   readable.
 - Kerr OCR uses the bundled English language data when ``TESSDATA_PREFIX``
   is unset.
+- The release workflow reports detailed Anaconda upload errors and retains the
+  tested Conda archive for recovery when the registry upload fails.
 
 0.12.0b1 (2026-11-10)
 ---------------------

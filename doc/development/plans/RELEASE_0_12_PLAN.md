@@ -1,10 +1,9 @@
 # Next stable release: image accessors and API stability plan
 
 Date: 2026-11-10. Selected release series: 0.12.
-Status: 0.12.0b1 is published. The image-accessor alphas are complete, and the
-cumulative migration guide and current public contracts define the beta API lock
-below. Exact-source hosted tests, installed-package checks and cached
-documentation passed before publication.
+Status: 0.12.0b1 is the latest published beta. The image-accessor alphas are
+complete, and the cumulative migration guide and public contracts define the
+beta API lock below. Preparation for 0.12.0rc1 is underway on `devel`.
 
 See [maintenance guidance](../../../maintenance/MAINTENANCE_PLAN.md), the
 [accessor roadmap](DATA_ACCESSOR_PLAN.md), and the maintained
@@ -142,7 +141,20 @@ packages, retained assets and cached documentation. Record manual/physical-data
 limits separately from automated tests. A fix that changes public semantics must
 be assessed against the frozen contract before coding or publication.
 
-## 6. Release evidence and completion
+## 6. Production branch rotation
+
+1. Prepare and validate the release candidates on `devel`. Keep `stable` on
+   the 0.11 series during candidate testing.
+2. Once a candidate is accepted, prepare `0.12.0` on `devel` and validate the
+   exact final release commit, including the version and release notes.
+3. At the authorised production cutover, rename the existing `stable` to
+   `0.11.x` to preserve the maintenance branch. Rename `devel` to `stable`,
+   then tag the validated commit `v0.12.0` and publish the production release.
+4. Verify that the default Read the Docs landing page, stable documentation and
+   branch links resolve to 0.12. Verify the versioned docs against the release
+   tag. Create a new `devel` from `stable` when development resumes.
+
+## 7. Release evidence and completion
 
 Keep the repository's existing exact-commit matrix, lower-dependency,
 installed-distribution and documentation gates. Builds and deployments occur in
@@ -155,7 +167,7 @@ beta/RC evidence in commits, releases/PRs and CI links rather than accumulating
 separate historical phase reports. A green suite alone does not establish a
 frozen or compatible API; the contract/migration review is a separate gate.
 
-## 7. First beta API lock
+## 8. First beta API lock
 
 The maintainer selected 0.12.0b1 on 10 November 2026. Retain the 0.12 series and
 lock the currently documented API; the cumulative changes do not trigger a new
@@ -189,3 +201,27 @@ The [first beta release](https://github.com/stonerlab/Stoner-PythonCode/releases
 records exact-source validation and publication evidence. During beta, review
 compatible additions against this baseline. Before rc1, freeze additions and
 repeat the full verification gates.
+
+## 9. Current rc1 preparation
+
+- [x] Set the source version to `0.12.0rc1` on `devel` and prepare the
+  unreleased candidate notes.
+- [x] Carry over verbose Anaconda upload diagnostics and retain the tested
+  Conda archive for seven days if the registry upload fails.
+- [ ] Complete the full freeze review against the beta lock, including public
+  signatures, stored schemas and migration notes. Resolve or explicitly defer
+  open follow-ups, including the weighted-mean normalisation issue.
+- [ ] Verify the exact candidate source with the full hosted test matrix,
+  lower-dependency and installed-distribution checks, Codacy and cached Sphinx
+  audit. Exercise representative 0.11 migration and interactive Qt/image
+  workflows and record the results.
+- [ ] Confirm the Conda label before publishing the candidate. Keep this
+  preparation untagged and unpublished.
+
+Local preflight passed the CI policy and candidate version checks. The example
+API audit reported zero findings across 180 files. The Conda workflow's shell
+steps passed offline with mocked build and upload commands, including invalid
+archives and a failed upload. Cached Sphinx HTML built on Windows in the local
+Python 3.12 environment with temporary documentation dependencies. The audit
+reported 62 reviewed warnings, zero unexpected warnings and no missing dynamic
+Data methods. Verify the fitting-function inventory on case-sensitive Linux.
