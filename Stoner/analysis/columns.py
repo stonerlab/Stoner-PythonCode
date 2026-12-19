@@ -332,6 +332,8 @@ def mean(
 
         errors = np.ma.asarray(sigma if sigma_is_array else datafile.column(columns.yerr), dtype=float)
         excluded = np.ma.getmaskarray(values) | np.ma.getmaskarray(errors)
+        if excluded.all():
+            return np.ma.masked, np.ma.masked
         errors = np.ma.array(errors, mask=excluded)
         weights = 1.0 / (errors**2 + 1e-8)
         weights = weights / weights.sum()
