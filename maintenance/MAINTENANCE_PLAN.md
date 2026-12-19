@@ -130,9 +130,8 @@ commands in [the developer guide](../doc/UserGuide/developer.rst).
 
 - [ ] Follow
   [RELEASE_0_12_PLAN.md](../doc/development/plans/RELEASE_0_12_PLAN.md).
-  Prepare `0.12.0rc1` on `devel`, complete the full API freeze review and
-  validate the exact candidate. At production cutover, rotate `stable` to
-  `0.11.x` and `devel` to `stable`.
+  Validate the production `0.12.0` commit on `devel` and obtain release approval.
+  At production cutover, rotate `stable` to `0.11.x` and `devel` to `stable`.
 - [ ] Follow [STRING_ENUM_PLAN.md](../doc/development/plans/STRING_ENUM_PLAN.md)
   for public string-valued
   choice arguments. Start with fitting outputs, retain supported string calls,
@@ -155,6 +154,13 @@ commands in [the developer guide](../doc/UserGuide/developer.rst).
   for evidence and the remaining migration decisions.
 
 ## Current release follow-up
+
+### Published 0.12.0rc1
+
+The [first release candidate](https://github.com/stonerlab/Stoner-PythonCode/releases/tag/v0.12.0rc1)
+records validation and publication from `9f1eac314`. The production release
+notes describe the cumulative upgrade from `0.11.6`. The production checklist
+in the release plan tracks the final source checks and cutover approval.
 
 ### Published 0.12.0b1
 
@@ -511,8 +517,8 @@ reviewed inference/test-utility advisories did not block the alpha.
   Equal uncertainties with values `[2, 4, 6]` give a mean of 4 and a standard
   uncertainty of `1/sqrt(3)`. Focused tests cover unequal uncertainties,
   explicit uncertainty arrays, masks and bounded selections. The
-  [release plan](../doc/development/plans/RELEASE_0_12_PLAN.md#9-current-rc1-preparation)
-  tracks hosted validation.
+  [rc1 release](https://github.com/stonerlab/Stoner-PythonCode/releases/tag/v0.12.0rc1)
+  records hosted validation on the supported dependency lines.
 
 - [ ] **macOS slow-test diagnosis:** compare JUnit durations and timed-out test
   names before changing scientific code. The a4 source passed the full macOS

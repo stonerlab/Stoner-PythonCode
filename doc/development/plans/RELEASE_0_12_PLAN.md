@@ -1,9 +1,8 @@
 # Next stable release: image accessors and API stability plan
 
 Date: 2026-11-10. Selected release series: 0.12.
-Status: 0.12.0b1 is the latest published beta. The image-accessor alphas are
-complete, and the cumulative migration guide and public contracts define the
-beta API lock below. Preparation for 0.12.0rc1 is underway on `devel`.
+Status: `0.12.0rc1` is published. The production version `0.12.0` is in
+preparation on `devel` for exact-commit validation and maintainer approval.
 
 See [maintenance guidance](../../../maintenance/MAINTENANCE_PLAN.md), the
 [accessor roadmap](DATA_ACCESSOR_PLAN.md), and the maintained
@@ -198,39 +197,26 @@ backend limits. Simulated GUI tests do not establish manual GUI/backend coverage
 physical facility extensions still require real exports and specifications.
 
 The [first beta release](https://github.com/stonerlab/Stoner-PythonCode/releases/tag/v0.12.0b1)
-records exact-source validation and publication evidence. During beta, review
-compatible additions against this baseline. Before rc1, freeze additions and
-repeat the full verification gates.
+records exact-source validation and publication evidence. The beta baseline
+governed compatible additions and the full API freeze at rc1.
 
-## 9. Current rc1 preparation
+## 9. Published release candidate
 
-- [x] Set the source version to `0.12.0rc1` on `devel` and prepare the
-  unreleased candidate notes.
-- [x] Carry over verbose Anaconda upload diagnostics and retain the tested
-  Conda archive for seven days if the registry upload fails.
-- [x] Compare the initial rc1 source with `v0.12.0b1`. The public Python
-  documentation inventory, inspected signatures, model registrations and
-  representative ROI and image-fit records matched at `25fc2c707`.
-- [x] Correct the weighted-mean calculation before rc1 with maintainer approval.
-  Apply normalised inverse-variance weights to the included rows and propagate
-  their independent uncertainties using the same weights.
-- [x] Verify native Windows Qt workflows. Open the TDI sample, select a data
-  range, accept and cancel image ROIs, and fit and correct a synthetic plane.
-  The isolated ROI check passed after the initial sandboxed run exited with an
-  invalid Windows handle.
-- [ ] Verify the exact candidate source with the full hosted test matrix,
-  lower-dependency and installed-distribution checks, Codacy and cached Sphinx
-  audit. Confirm that the coverage job tests both Qt dialog options paths and
-  record the candidate results.
-- [x] Route release candidates to the `rc` Conda label and production releases
-  to `main`. Candidate users can opt in with `-c phygbu/label/rc`.
+The [0.12.0rc1 release](https://github.com/stonerlab/Stoner-PythonCode/releases/tag/v0.12.0rc1)
+records the exact-commit checks and public packages for `9f1eac314`. The b1
+comparison covered public APIs, model registrations and versioned records. The
+approved weighted-mean correction was validated across the supported NumPy
+lines. Native Windows checks exercised the TDI file dialog, range selection,
+ROI acceptance and cancellation, and image background correction. Candidate
+packages use the `rc` Conda label. Production packages use `main`.
 
-Local preflight passed the CI policy and candidate version checks. The example
-API audit reported zero findings across 180 files. The Conda workflow's shell
-steps passed offline with mocked build and upload commands, including invalid
-archives, label selection and a failed upload. The weighted-mean and dialog
-follow-up passed 37 focused tests with two binding skips. Cached Sphinx HTML
-built on Windows in the local
-Python 3.12 environment with temporary documentation dependencies. The audit
-reported 62 reviewed warnings, zero unexpected warnings and no missing dynamic
-Data methods. Verify the fitting-function inventory on case-sensitive Linux.
+## 10. Production release checklist
+
+- [x] Set the canonical version and production package classifier. Prepare
+  cumulative user-facing release notes against `v0.11.6`.
+- [ ] Verify the full hosted test matrix, lower-dependency and installed-package
+  checks, Coveralls, Codacy and cached documentation on the final commit.
+- [ ] Obtain maintainer approval for that verified commit. Rotate the branches
+  as described above, tag the approved SHA `v0.12.0` and publish the release.
+- [ ] Verify GitHub, PyPI, the Conda `main` label, versioned and default Read the
+  Docs, and the release citation.

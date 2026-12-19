@@ -1,32 +1,113 @@
 Release notes
 =============
 
-0.12.0rc1 (unreleased)
+0.12.0
+------
+
+Stoner 0.12.0 moves measurement storage to pandas and xarray and introduces
+plotting and fitting accessors for data and images. These notes describe the
+cumulative changes since 0.11.6. See :doc:`UserGuide/upgrade` for call-by-call
+migration and :doc:`UserGuide/install` for installation instructions.
+
+Python and dependencies
+~~~~~~~~~~~~~~~~~~~~~~~
+
+- Python 3.12 or newer is required, up from 3.11 in 0.11.6. Use a new
+  environment when upgrading from Python 3.11.
+- pandas now requires version 2.2 or newer. xarray 2024.10 or newer and
+  stonerplots 1.9.8 or newer are required dependencies. NumPy 2.0 remains the
+  minimum. The Mayavi extra and the bundled plotting templates were removed.
+
+Storage, masks and selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- ``Data.data`` exposes a pandas DataFrame. ``ImageFile.image`` and
+  ``ImageStack.stack`` expose xarray Datasets. Use ``Data``, ``ImageFile`` and
+  ``KerrImageFile`` in place of the removed ``DataArray``, ``ImageArray`` and
+  ``KerrArray`` subclasses. Use ``d.column(1)`` or ``d.to_numpy()[:, 1]`` for
+  numerical column access.
+- Stoner operations and masked ``to_numpy()`` exports apply exclusions.
+  Native pandas and xarray calculations use their own rules. ``to_numpy()``
+  gives a detached numerical copy. Use ``edit_numpy()``, ``edit_pandas()``
+  or ``edit_xarray()`` to commit an edit to the owner, and ``export_storage()``
+  for lossless interchange with masks and typed metadata. Stacks store
+  calibrated frame coordinates and exclude padding around smaller frames.
+- Column selectors resolve every match at the first successful stage, including
+  duplicate exact headers. Use ``d.find_col(selector, first=True)`` when the
+  first match is intended. Scalar consumers reject ambiguous selectors. Column
+  roles and saved ``setas`` views follow structural edits.
+- ``Data.head()`` and ``Data.tail()`` give independent previews with masks,
+  roles and metadata. Supported ``where=`` arguments, such as those on
+  ``d.fit.curve_fit()``, ``im.mean()`` and ``stack.average()``, select values
+  for one operation without replacing the owner's mask.
+
+Plotting and fitting
+~~~~~~~~~~~~~~~~~~~~
+
+- Replace ``d.plot_xy(...)`` and other top-level plotting methods with
+  ``d.plot()`` or named methods such as ``d.plot.line()`` and
+  ``d.plot.surface()``. Use ``x=`` and ``y=`` for coordinates. Drawing returns
+  the primary Matplotlib Axes. Use ``ax.figure.savefig()`` to save and
+  ``d.plot.show()`` to display. Replace ``d.annotate_fit()`` with
+  ``d.plot.annotate_fit()``. See :doc:`UserGuide/plot_migration`.
+- The plotting accessor includes mask-aware statistical and field plots,
+  callable Matplotlib formatting properties, and stonerplots styles,
+  offsets, panels and secondary axes. ``PlotFolder.plot()`` paginates member
+  plots. Use ``folder.each.plot.line()`` for explicit bulk drawing.
+- ``Data.fit`` and ``folder.each.fit`` provide named fitting algorithms and
+  registered model shortcuts such as ``d.fit.linear()``. Calling
+  ``d.fit(model, ...)`` uses lmfit by default. ``make_model`` and ``register_model``
+  populate the shared registry. ``FitOutput`` provides string-valued output
+  choices. Accessor calls use ``x=`` and ``y=``. Direct methods such as
+  ``d.lmfit()`` continue to accept ``xcol=`` and ``ycol=``.
+
+Image plotting, regions and background correction
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- ``ImageFile.plot`` draws calibrated images, meshes, contours and histograms
+  and returns Matplotlib Axes. The separate ``ImageFile.imshow()`` method
+  returns a Figure. See :doc:`UserGuide/image_plotting`.
+- ``ImageFile.roi`` provides reusable, serialisable regions and interactive
+  rectangle and polygon selection. The current region applies to image means
+  and histograms. An explicit ``where=`` overrides it, and ``ROI.all()`` uses
+  the whole image subject to exclusions. See :doc:`UserGuide/image_roi`.
+- ``ImageFile.fit`` estimates plane and quadratic backgrounds from reference
+  regions. Use a fit report to evaluate or flatten over the matching image
+  grid. These operations give independent results with retained calibration
+  and exclusions. ``level_image()`` remains available as a separate
+  directional correction. See :doc:`UserGuide/image_fitting`.
+
+Scientific results and file handling
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- ``Data.mean()`` computes the normalised inverse-variance weighted mean and
+  propagates independent input uncertainties using the same selected rows and
+  normalised weights. Both results respect masks and bounds. With equal
+  uncertainties, values 2, 4 and 6 now give a mean of 4.
+- Fitting INI files forward CSV layout settings. ``data_line`` selects
+  zero-based numbering, while older configurations using ``start_line``
+  retain their one-based numbering. See :doc:`UserGuide/fitting_configuration`.
+- TDI 2.0 metadata is read as literal values, including ``None``, ``nan``
+  and infinities. Use literal metadata in place of expressions. Boolean TIFFs
+  retain 0/1 pixels and Boolean dtype metadata under Pillow 13, and legacy
+  packed RGBX TIFFs remain readable. Kerr OCR uses the bundled English data
+  when ``TESSDATA_PREFIX`` is unset.
+- Attocube and MAXIMUS stack frame access avoids copying pixel data just to
+  expose metadata. Sparse Rigaku header handling and interactive cursor
+  callback cleanup were corrected.
+
+Documentation and examples
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The user guide is organised by task. Its runnable examples and the bundled
+analysis scripts use the current plotting, fitting and storage APIs.
+
+0.12.0rc1 (2026-12-19)
 ----------------------
 
-The first 0.12 release candidate is in preparation. See
-:doc:`UserGuide/upgrade` for the cumulative 0.10/0.11 migration and the
-compatibility policy established in 0.12.0b1.
-
-- Stoner file dialogs and image clipboard actions use Matplotlib's selected Qt
-  binding. Range selection processes GUI events on the calling thread and
-  restores the previously active plot when it closes.
-- TDI 2.0 metadata preserves ``None`` and non-finite floats. Malformed metadata
-  raises the usual load error.
-- Conda test and documentation environments install matching conda-forge h5py
-  and HDF5 builds. The test matrix uses conda-forge pytest-xdist 3.8 or later.
-- Boolean TIFF round trips retain 8-bit grayscale storage and the original
-  Boolean dtype under Pillow 13. TIFFs with legacy packed RGBX pixels remain
-  readable.
-- Kerr OCR uses the bundled English language data when ``TESSDATA_PREFIX``
-  is unset.
-- ``Data.mean`` now normalises the weighted sum and propagates the input
-  uncertainties with the same normalised weights. Both calculations use the
-  same unmasked rows, including when ``bounds`` restricts the selection.
-- The release workflow reports detailed Anaconda upload errors and retains the
-  tested Conda archive for recovery when the registry upload fails. Conda
-  release candidates go to ``phygbu/label/rc``. Production releases go to the
-  ``main`` label used by the default ``phygbu`` channel.
+The `first release candidate <https://github.com/stonerlab/Stoner-PythonCode/releases/tag/v0.12.0rc1>`_
+exercised the frozen API and the separate Conda release-candidate label. Its
+release record includes the validation results and package links.
 
 0.12.0b1 (2026-11-10)
 ---------------------
