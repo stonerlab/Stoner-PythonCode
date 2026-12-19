@@ -20,8 +20,13 @@ compatibility policy established in 0.12.0b1.
   readable.
 - Kerr OCR uses the bundled English language data when ``TESSDATA_PREFIX``
   is unset.
+- ``Data.mean`` now normalises the weighted sum and propagates the input
+  uncertainties with the same normalised weights. Both calculations use the
+  same unmasked rows, including when ``bounds`` restricts the selection.
 - The release workflow reports detailed Anaconda upload errors and retains the
-  tested Conda archive for recovery when the registry upload fails.
+  tested Conda archive for recovery when the registry upload fails. Conda
+  release candidates go to ``phygbu/label/rc``. Production releases go to the
+  ``main`` label used by the default ``phygbu`` channel.
 
 0.12.0b1 (2026-11-10)
 ---------------------

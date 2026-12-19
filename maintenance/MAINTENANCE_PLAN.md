@@ -506,13 +506,13 @@ reviewed inference/test-utility advisories did not block the alpha.
   Keep CS6 and this parent item open until those results are observed; the
   prototype stays isolated as decision evidence.
 
-- [ ] **Weighted mean normalisation:** investigate the pre-existing formula in
-  `Stoner/analysis/columns.py::mean`. With x=[0,1,2], y=[2,4,6], sigma=[1,1,1]
-  and setas='xye', `data.mean(1)` returns a mean of 4/3 rather than the
-  equal-weight reference 4. HEAD already contains the same
-  `(ydata * w).mean(axis=0) / norm` expression. CS6 recorded the reproduction
-  under ignored `maintenance/runs/cs6-example/weighted-mean-observation.json`;
-  numerical correction and uncertainty-policy review are a separate task.
+- [x] **Weighted mean normalisation:** `Data.mean` now uses the weighted sum
+  and propagates independent uncertainties over the same unmasked observations.
+  Equal uncertainties with values `[2, 4, 6]` give a mean of 4 and a standard
+  uncertainty of `1/sqrt(3)`. Focused tests cover unequal uncertainties,
+  explicit uncertainty arrays, masks and bounded selections. The
+  [release plan](../doc/development/plans/RELEASE_0_12_PLAN.md#9-current-rc1-preparation)
+  tracks hosted validation.
 
 - [ ] **macOS slow-test diagnosis:** compare JUnit durations and timed-out test
   names before changing scientific code. The a4 source passed the full macOS

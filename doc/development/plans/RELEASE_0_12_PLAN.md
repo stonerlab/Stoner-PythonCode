@@ -208,20 +208,29 @@ repeat the full verification gates.
   unreleased candidate notes.
 - [x] Carry over verbose Anaconda upload diagnostics and retain the tested
   Conda archive for seven days if the registry upload fails.
-- [ ] Complete the full freeze review against the beta lock, including public
-  signatures, stored schemas and migration notes. Resolve or explicitly defer
-  open follow-ups, including the weighted-mean normalisation issue.
+- [x] Compare the initial rc1 source with `v0.12.0b1`. The public Python
+  documentation inventory, inspected signatures, model registrations and
+  representative ROI and image-fit records matched at `25fc2c707`.
+- [x] Correct the weighted-mean calculation before rc1 with maintainer approval.
+  Apply normalised inverse-variance weights to the included rows and propagate
+  their independent uncertainties using the same weights.
+- [x] Verify native Windows Qt workflows. Open the TDI sample, select a data
+  range, accept and cancel image ROIs, and fit and correct a synthetic plane.
+  The isolated ROI check passed after the initial sandboxed run exited with an
+  invalid Windows handle.
 - [ ] Verify the exact candidate source with the full hosted test matrix,
   lower-dependency and installed-distribution checks, Codacy and cached Sphinx
-  audit. Exercise representative 0.11 migration and interactive Qt/image
-  workflows and record the results.
-- [ ] Confirm the Conda label before publishing the candidate. Keep this
-  preparation untagged and unpublished.
+  audit. Confirm that the coverage job tests both Qt dialog options paths and
+  record the candidate results.
+- [x] Route release candidates to the `rc` Conda label and production releases
+  to `main`. Candidate users can opt in with `-c phygbu/label/rc`.
 
 Local preflight passed the CI policy and candidate version checks. The example
 API audit reported zero findings across 180 files. The Conda workflow's shell
 steps passed offline with mocked build and upload commands, including invalid
-archives and a failed upload. Cached Sphinx HTML built on Windows in the local
+archives, label selection and a failed upload. The weighted-mean and dialog
+follow-up passed 37 focused tests with two binding skips. Cached Sphinx HTML
+built on Windows in the local
 Python 3.12 environment with temporary documentation dependencies. The audit
 reported 62 reviewed warnings, zero unexpected warnings and no missing dynamic
 Data methods. Verify the fitting-function inventory on case-sensitive Linux.

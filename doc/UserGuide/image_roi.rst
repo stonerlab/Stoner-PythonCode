@@ -32,7 +32,7 @@ with the image's labels. Membership is purely spatial: excluded pixels and
 non-finite intensities can be inside an ROI. Scientific consumers separately
 combine membership with exclusions and finite-value checks.
 
-The reviewed consumers in this alpha are ``image.mean()`` and
+The consumers of the current ROI include ``image.mean()`` and
 ``image.plot.hist()``. Their selection rules are:
 
 * Omit ``where`` or pass ``None`` to use the current ROI, or the whole domain
@@ -147,7 +147,7 @@ independent selection state. Parent images, cropped handles and individual stack
 frame handles have separate state, even where pixels are shared. Keep the frame
 handle if you want to reuse its current ROI; obtaining a new ``stack[index]``
 handle does not recover another handle's selection. There is no folder/stack-wide
-current ROI in this alpha.
+current ROI.
 
 Crops, slices, permutations, rotations, resampling and registration conservatively
 mark inherited active ROI state stale. Shape-changing replacement also invalidates
@@ -192,12 +192,9 @@ The regression suite simulates acceptance, cancellation, closing and backend
 failures. Live GUI interaction and backend-specific behaviour still require
 manual verification; headless checks are not a claim of manual GUI coverage.
 
-Next: image fitting
-====================
+Image fitting
+=============
 
-The subsequent ImageFile.fit alpha will use this same resolver for fitting plane
-and quadratic backgrounds to reference regions, then applying corrections over
-the whole image. It is not part of this ROI alpha; there is no released
-``image.fit`` API yet. General processing within an ROI and rectangular ROI
-extraction conveniences remain separate future work; existing explicit crop
-continues to work.
+:doc:`image_fitting` describes how ``image.fit`` uses the same ROI resolver to
+fit plane and quadratic backgrounds to reference regions and apply corrections
+over the whole image. Use explicit cropping when you need a smaller image.

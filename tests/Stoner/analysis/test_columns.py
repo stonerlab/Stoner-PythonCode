@@ -104,11 +104,45 @@ def test_limits():
 def test_stats():
     selfd = selfd_master.clone
     assert selfd.mean(1) == 8.0, "Simple channel mean failed"
-    assert np.allclose(
-        selfd.mean(1, sigma=2), (0.048990998729652346, 0.031144823004794875)
-    ), "Channel mean with sigma failed"
+    weights = 1 / (dy**2 + 1e-8)
+    weights /= weights.sum()
+    assert selfd.mean(1, sigma=2) == pytest.approx((weights @ y, np.linalg.norm(weights * dy)))
     assert np.allclose(selfd.std(1), 6.0553007081949835), "Simple Standard Deviation failed"
     assert np.allclose(selfd.std(1, 2), 2.7067331877422456), "Simple Standard Deviation failed"
+
+
+def test_weighted_mean_with_equal_uncertainties():
+    """Reproduce the reported mean error with the default uncertainty column."""
+    data = Data(np.column_stack((np.arange(3), [2, 4, 6], [1, 1, 1])), setas="xye")
+    assert data.mean() == pytest.approx((4.0, 1 / np.sqrt(3)))
+    assert data.mean(sigma=False) == 4.0
+
+
+@pytest.mark.parametrize("uncertainty_source", ["column", "array", "sequence"])
+def test_weighted_mean_with_unequal_uncertainties(uncertainty_source):
+    """Use the same normalised inverse-variance weights for value and uncertainty."""
+    errors = [1.0, 2.0, 4.0]
+    data = Data(
+        np.column_stack((np.arange(3), [2, 4, 6], errors)),
+        column_headers=["X", "Y", "Uncertainty"],
+        setas="xy.",
+    )
+    sigma = {"column": "Uncertainty", "array": np.array(errors, dtype=np.float32), "sequence": errors}
+    assert data.mean("Y", sigma=sigma[uncertainty_source]) == pytest.approx((54 / 21, 4 / np.sqrt(21)))
+
+
+@pytest.mark.parametrize("use_column", [True, False])
+def test_weighted_mean_respects_masks_and_bounds(use_column):
+    """Exclude a row from both sums when either measurement is masked."""
+    errors = [1.0, 3.0, 1.0, 2.0, 1.0]
+    data = Data(np.column_stack((np.arange(5), [2, 80, 90, 4, 100], errors)), setas="xye")
+    mask = np.zeros(data.shape, dtype=bool)
+    mask[1, 1] = mask[2, 2] = True
+    data.mask = mask
+    sigma = None if use_column else np.ma.array(errors, mask=mask[:, 2])
+    assert data.mean(sigma=sigma, bounds=lambda row: row.i < 4) == pytest.approx((2.4, np.sqrt(0.8)))
+    assert all(np.ma.is_masked(result) for result in data.mean(sigma=sigma, bounds=lambda row: False))
+    np.testing.assert_array_equal(data.mask, mask)
 
 
 @pytest.mark.parametrize("method", ["min", "max", "mean", "std"])

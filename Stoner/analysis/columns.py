@@ -280,56 +280,65 @@ def mean(
     column: Optional[Index] = None,
     sigma: Optional[Union[NDArray, Index]] = None,
     bounds: Optional[Callable] = None,
-) -> float:
-    """Find mean value of col_a data column.
+) -> Union[float, Tuple[float, float]]:
+    r"""Calculate the arithmetic or inverse-variance weighted mean of a column.
 
     Args:
         datafile (Data):
-            If not being used as a bound method, specifies the instance of Data to work with.
-        column (index):
-            Column to look for the maximum in
+            Instance when calling the function without binding it as a method.
+        column (index or None):
+            Select one column. Defaults to the assigned y column.
 
     Keyword Arguments:
-        sigma (column index or array):
-            The uncertainty noted for each value in the mean
-        bounds (callable):
-            col_a callable function that takes col_a single argument list of
-            numbers representing one row, and returns True for all rows to search in.
+        sigma (index, array, sequence of float, bool or None):
+            Column selector or one floating-point standard uncertainty per row,
+            in the value column's units. Defaults to the assigned y uncertainty
+            column if present. Pass False to request an arithmetic mean.
+        bounds (callable or None):
+            Row predicate returning True for rows to include. Defaults to all
+            rows subject to the data mask.
 
     Returns:
-        (float):
-            The mean of the data.
+        float or tuple of float:
+            Arithmetic mean when no uncertainties are used. Otherwise, the
+            weighted mean and its propagated standard uncertainty. An empty
+            selection returns masked results.
 
     Notes:
-        If column is not defined (or is None) the :py:attr:`DataFile.setas` column
-        assignments are used.
+        The weights are :math:`w_i=1/(\sigma_i^2+10^{-8})`. Both results use the
+        same included rows and normalised weights. Rows with a masked value or
+        uncertainty are excluded from the weighted result. Propagation assumes
+        independent input uncertainties and keeps the weights fixed. Any
+        temporary mask from *bounds* is restored before returning.
     """
-    _ = datafile._col_args(scalar=True, ycol=column, yerr=sigma, single=("ycol", "yerr"))
+    sigma_is_array = (
+        isinstance(sigma, np.ndarray)
+        and sigma.shape == (len(datafile),)
+        and np.issubdtype(sigma.dtype, np.floating)
+    ) or (isinstance(sigma, (list, tuple)) and len(sigma) == len(datafile) and all_type(sigma, float))
+    columns = datafile._col_args(
+        scalar=True, ycol=column, yerr=False if sigma_is_array else sigma, single=("ycol", "yerr")
+    )
 
     if bounds is not None:
-        datafile._push_mask()
+        datafile._push_mask(datafile.mask)
     try:
         if bounds is not None:
-            datafile._set_mask(bounds, True, _.ycol)
+            datafile._set_mask(bounds, invert=True, cumulative=True)
 
-        if isiterable(sigma) and len(sigma) == len(datafile) and all_type(sigma, float):
-            sigma = np.array(sigma)
-            _["has_yerr"] = True
-        elif _.has_yerr:
-            sigma = datafile.column(_.yerr)
+        values = datafile.column(columns.ycol)
+        if not sigma_is_array and not columns.has_yerr:
+            return values.mean()
 
-        if not _.has_yerr:
-            result = datafile.column(_.ycol).mean()
-        else:
-            ydata = datafile.column(_.ycol)
-            w = 1 / (sigma**2 + 1e-8)
-            norm = w.sum(axis=0)
-            error = np.sqrt((sigma**2).sum(axis=0)) / len(sigma)
-            result = (ydata * w).mean(axis=0) / norm, error
+        errors = np.ma.asarray(sigma if sigma_is_array else datafile.column(columns.yerr), dtype=float)
+        excluded = np.ma.getmaskarray(values) | np.ma.getmaskarray(errors)
+        errors = np.ma.array(errors, mask=excluded)
+        weights = 1.0 / (errors**2 + 1e-8)
+        weights = weights / weights.sum()
+        return (values * weights).sum(), np.sqrt(((weights * errors)**2).sum())
     finally:
         if bounds is not None:
             datafile._pop_mask()
-    return result
 
 
 def min(  # pylint: disable=redefined-builtin

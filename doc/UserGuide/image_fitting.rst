@@ -163,10 +163,9 @@ omitted from independent results; fitting retains their source identities withou
 copying figures. New accessor plot state is likewise not copied into a result.
 
 In-place correction is deferred: ``inplace=True`` raises NotImplementedError.
-There is no folder/stack-wide fit dispatcher in this alpha. Individual region
-and frame handles can fit and produce independent corrections. Existing
-``level_image`` keeps its directional algorithm, options and return behaviour;
-it is not replaced by this joint surface solver.
+Individual region and frame handles can fit and produce independent corrections.
+The existing ``level_image`` method keeps its directional algorithm, options
+and return behaviour.
 
 Custom surface models
 ======================

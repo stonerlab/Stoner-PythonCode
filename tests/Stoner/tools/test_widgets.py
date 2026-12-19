@@ -6,6 +6,7 @@ Created on Sun Apr 19 12:04:58 2020
 """
 
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -76,6 +77,25 @@ def test_filedialog(mocked_dialog):
     assert widgets.file_dialog.open_dialog(mode="SelectDirectory") == ret_pth.parent
     with pytest.raises(ValueError):
         widgets.file_dialog.open_dialog(mode="Whateve")
+
+
+@pytest.mark.parametrize("uses_options_factory", [True, False], ids=["factory", "instance"])
+def test_filedialog_passes_options(mocked_dialog, monkeypatch, uses_options_factory):
+    """Pass dialog options through both Qt binding interfaces."""
+    expected = object()
+
+    def instance_dialog():
+        return SimpleNamespace(options=lambda: expected)
+
+    dialog = SimpleNamespace(Options=lambda: expected) if uses_options_factory else instance_dialog
+    monkeypatch.setattr(widgets, "QFileDialog", dialog)
+
+    def open_file(_parent, *, options, **_kwargs):
+        assert options is expected
+        return ret_pth, None
+
+    monkeypatch.setitem(widgets.App.modes["OpenFile"], "method", open_file)
+    assert widgets.file_dialog.open_dialog() == ret_pth
 
 
 def test_loader(mocked_dialog):
