@@ -1,6 +1,14 @@
 Release notes
 =============
 
+0.12.1
+------
+
+- Load TDI Format 2.0 files with unrecognised metadata values. Stoner keeps
+  those values as text and warns with the affected metadata path.
+- Save actual metadata entries and preserve masked cells and fully masked
+  rows when saving and reloading TDI Format 2.0 files.
+
 0.12.0
 ------
 
