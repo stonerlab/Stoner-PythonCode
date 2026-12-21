@@ -10,8 +10,9 @@ and it uses Python type names rather than LabVIEW type descriptors.
 import ast
 import re
 import warnings
-from typing import Any, Union
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any, Union
 
 import numpy as np
 
@@ -23,7 +24,7 @@ from ...tools.typing import Args, Kwargs
 
 _PATH_TOKEN_RE = re.compile(
     r"""
-    ([^. \[\]]+)     # dict key
+    ([^.\[\]]+)      # dict key
     |                # OR
     \[(\d+)\]        # list index
 """,
@@ -39,6 +40,9 @@ _ENTRY_RE = re.compile(
 """,
     re.VERBOSE,
 )
+
+
+_MASKED_CELL = "--"
 
 
 class _NonFiniteLiterals(ast.NodeTransformer):
@@ -84,13 +88,12 @@ def _ensure_list_size(lst, index):
 
 
 def _flatten_to_metadata(obj: Any, prefix: str = "") -> list[str]:
-    """Recursively flatten a nested dict or list into TDI metadata cell strings.
+    """Flatten a nested mapping or list into TDI metadata cells.
 
     Each leaf value is formatted as ``{prefix}{typename}={repr(value)}``.
-    Nested dict keys are joined to the prefix with a ``.`` separator; list
-    indices use ``[{index}]`` notation.  Any object with an ``.item()`` method
-    (e.g. a numpy scalar) is converted to its Python native equivalent before
-    formatting so that type names and ``repr`` output are clean.
+    Nested mapping keys are joined to the prefix with a ``.`` separator. List
+    indices use ``[{index}]`` notation. NumPy arrays are serialised as Python
+    values using ``tolist()``. NumPy scalars are converted to Python scalars.
 
     Args:
         obj (Any):
@@ -117,7 +120,7 @@ def _flatten_to_metadata(obj: Any, prefix: str = "") -> list[str]:
         ["s{str}='hello'"]
     """
     entries: list[str] = []
-    if isinstance(obj, dict):
+    if isinstance(obj, Mapping):
         for k, v in obj.items():
             child = f"{prefix}.{k}" if prefix else str(k)
             entries.extend(_flatten_to_metadata(v, child))
@@ -125,8 +128,9 @@ def _flatten_to_metadata(obj: Any, prefix: str = "") -> list[str]:
         for i, v in enumerate(obj):
             entries.extend(_flatten_to_metadata(v, f"{prefix}[{i}]"))
     else:
-        # Convert numpy scalars (or any object with .item()) to Python natives.
-        if hasattr(obj, "item"):
+        if isinstance(obj, np.ndarray):
+            obj = obj.tolist()
+        elif hasattr(obj, "item"):
             obj = obj.item()
         typename = type(obj).__name__
         entries.append(f"{prefix}{{{typename}}}={repr(obj)}")
@@ -136,15 +140,22 @@ def _flatten_to_metadata(obj: Any, prefix: str = "") -> list[str]:
 def _build_rows(
     metadata: list[str],
     columns: list[tuple[str, np.ndarray]],
-) -> list[list[str]]:
+) -> Iterator[list[str]]:
     """Build row-wise TDI table data from metadata and numeric columns."""
     header_row = ["TDI Format 2.0"] + [col[0] for col in columns]
     max_data_len = max((len(col[1]) for col in columns), default=0)
+    data_columns = [(np.ma.getdata(values), np.ma.getmaskarray(values)) for _, values in columns]
     n_rows = max(len(metadata), max_data_len)
     yield header_row
     for i in range(n_rows):
         meta_cell = metadata[i] if i < len(metadata) else ""
-        data_cells = [str(col[1][i]) if i < len(col[1]) else "" for col in columns]
+        data_cells = [
+            str(values[i]) if i < len(values) and not mask[i] else ""
+            for values, mask in data_columns
+        ]
+        if i < max_data_len and not any(data_cells):
+            # Keep a fully masked data row distinct from a metadata-only row.
+            data_cells[0] = _MASKED_CELL
         yield [meta_cell] + data_cells
 
 
@@ -222,23 +233,24 @@ def _read_tdi2(data, reader, headers):
         cells = line.rstrip("\r\n").split("\t")
         if cells[0].strip():
             entries.append(cells[0])
-        values = cells[1:]
-        if not any(value.strip() for value in values):
+        values = [value.strip() for value in cells[1:]]
+        if not any(values):
             continue
         if len(values) > len(headers):
             raise ValueError("TDI 2.0 row has more values than column headers")
         values += [""] * (len(headers) - len(values))
-        masks.append([not value.strip() for value in values])
-        rows.append([float(value) if value.strip() else np.nan for value in values])
+        mask = [value in ("", _MASKED_CELL) for value in values]
+        masks.append(mask)
+        rows.append([np.nan if masked else float(value) for value, masked in zip(values, mask)])
     shape = (len(rows), len(headers))
     data.data = np.ma.array(np.asarray(rows).reshape(shape), mask=np.asarray(masks, dtype=bool).reshape(shape))
     data.column_headers = headers
-    data["TDI Format"] = 2.0
     for name, value in _inverse_flatten_metadata(entries).items():
         if isinstance(value, str):
             data.metadata[f"{name}{{String}}"] = value
         else:
             data.metadata[name] = value
+    data["TDI Format"] = 2.0
 
 
 @register_loader(
@@ -270,10 +282,11 @@ def load_tdi2_format(new_data: Data, *args: Args, **kwargs: Kwargs) -> Data:
 
     Notes:
         Metadata and numerical columns may have different lengths. Missing numeric
-        cells are masked. Metadata-only rows do not add data rows. Dotted paths
-        and list indices are reconstructed as dictionaries and lists. An
-        unrecognised metadata value is kept as text and emits a ``UserWarning``
-        identifying its path. The Data left-shift operator shares this parser.
+        cells and ``--`` markers are masked. Rows with all numeric cells blank
+        do not add data rows. Dotted paths and list indices are reconstructed
+        as dictionaries and lists. An unrecognised metadata value is kept as
+        text and emits a ``UserWarning`` identifying its path. The Data
+        left-shift operator shares this parser.
     """
     filename, args, kwargs = get_filename(args, kwargs)
     if filename is None or not filename:
@@ -297,21 +310,31 @@ def load_tdi2_format(new_data: Data, *args: Args, **kwargs: Kwargs) -> Data:
     what="Data",
 )
 def save_tdi2_format(save_data: Data, *args: Args, **kwargs: Kwargs) -> Data:
-    """Write out a DataFile to a tab delimited tdi text file.
+    """Save data and metadata to a tab-delimited TDI 2.0 file.
 
     Args:
         save_data (Data):
-            A newly instantiated Data object into which the instance will be loaded.
-        *args:
-            Other arguments are used if filename is not specified.
+            The data and metadata to write.
+        *args (Args):
+            Positional arguments passed to filename resolution.
 
     Keyword Arguments:
-        **kwargs:
-            Other keyword arguments are passed to get_filename.
+        **kwargs (Kwargs):
+            Keyword arguments passed to filename resolution, including ``filename``.
+
+    Returns:
+        Data:
+            The supplied object with its filename set to the destination.
+
+    Notes:
+        Masked cells are written as blank fields. A wholly masked data row
+        contains a ``--`` marker in its first column to retain its position.
+        NumPy arrays in metadata are stored as nested Python lists.
     """
     filename, args, kwargs = get_filename(args, kwargs)
     metadata = _flatten_to_metadata(save_data.metadata)
-    columns = [(col, save_data.data[:, ix]) for ix, col in enumerate(save_data.column_headers)]
+    values = np.ma.asarray(save_data.data)
+    columns = [(col, values[:, ix]) for ix, col in enumerate(save_data.column_headers)]
 
     dest = Path(filename)
     content = "\n".join("\t".join(row) for row in _build_rows(metadata, columns)) + "\n"

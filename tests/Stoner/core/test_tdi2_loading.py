@@ -53,6 +53,57 @@ def test_tdi2_real_and_writer_fixtures(fixture):
         assert type(loaded[key]) is type(value)
 
 
+def test_tdi2_saver_round_trips_metadata(tmp_path):
+    """Write named metadata entries and load them with their literal types."""
+    source = Data(np.array([[1.0, 2.0], [3.0, 4.0]]), column_headers=["x", "y"])
+    source["Sample Name{String}"] = "002"
+    source["details"] = {"limits": [None, 1.5], "enabled": True}
+    source["calibration"] = np.array([[1.0, 2.0], [3.0, 4.0]])
+    source["TDI Format"] = 1.5
+    path = tmp_path / "metadata.txt"
+    source.save(path, as_loaded="TDI_2_0")
+
+    loaded = Data(path)
+    assert loaded["Loaded as"] == "TDI_2_0"
+    assert loaded["TDI Format"] == 2.0
+    assert loaded["Sample Name"] == "002"
+    assert loaded["details"] == {"limits": [None, 1.5], "enabled": True}
+    assert loaded["calibration"] == [[1.0, 2.0], [3.0, 4.0]]
+
+
+@pytest.mark.parametrize(
+    ("values", "mask"),
+    [
+        ([[1.0, 2.0]], [[False, False]]),
+        ([[1.0, 2.0]], [[False, True]]),
+        ([[1.0, 2.0]], [[True, True]]),
+        ([[1.0, 2.0], [3.0, 4.0], [np.nan, 6.0], [7.0, 8.0]],
+         [[False, True], [True, True], [False, False], [True, True]]),
+    ],
+)
+def test_tdi2_saver_round_trips_data_and_mask(tmp_path, values, mask):
+    """Preserve single rows, complete masked rows and unmasked NaN readings."""
+    source = Data(np.ma.array(values, mask=mask), column_headers=["x", "y"])
+    path = tmp_path / "masked.txt"
+    source.save(path, as_loaded="TDI_2_0")
+
+    loaded = Data(path)
+    streamed = Data() << path.read_text(encoding="utf-8")
+    assert loaded["Loaded as"] == "TDI_2_0"
+    for result in (loaded, streamed):
+        assert result.column_headers == ["x", "y"]
+        data = np.ma.asarray(result.data)
+        np.testing.assert_array_equal(np.ma.getmaskarray(data), mask)
+        np.testing.assert_equal(data.compressed(), np.asarray(values)[~np.asarray(mask)])
+
+
+def test_tdi2_loader_reads_explicit_mask_cells():
+    """Read mask markers emitted by earlier Stoner savers."""
+    with StringIO("TDI Format 2.0\tx\ty\n\t1\t--\n\t--\t2\n") as stream:
+        loaded = load_tdi2_format(Data(), stream)
+    np.testing.assert_array_equal(np.ma.getmaskarray(loaded.data), [[False, True], [True, False]])
+
+
 @pytest.mark.parametrize("header", ["TDI Format=Text 1.0", "TDI Format 1.5"])
 @pytest.mark.parametrize("metadata_count", [1, 5])
 def test_legacy_loader_length_cases(tmp_path, header, metadata_count):
