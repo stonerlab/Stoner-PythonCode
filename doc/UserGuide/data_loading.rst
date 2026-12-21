@@ -187,9 +187,10 @@ The operator accepts decoded TDI 1.0, 1.5 and 2.0 text, including text files,
 current position without closing them and returns a new object, leaving the
 receiver unchanged. Binary streams must be decoded first.
 
-TDI 2.0 input preserves Python literal metadata types from the measurement
-writer, including explicit strings that resemble numbers or booleans. Missing
-numerical cells are masked; rows containing only metadata do not add data rows.
+TDI 2.0 input preserves Python literal metadata types, including explicit strings
+that resemble numbers or booleans. Blank numerical cells and ``--`` markers are
+masked. Stoner writes a ``--`` marker when all cells in a data row are masked,
+so that rows containing only metadata do not add data rows.
 The ``<<`` operator and the dedicated ``TDI_2_0`` filename loader share the
 parser. Dotted metadata paths and list indices are reconstructed as nested
 dictionaries and lists, preserving the existing filename-loader convention.
