@@ -113,6 +113,8 @@ numerical cells are masked; rows containing only metadata do not add data rows.
 The ``<<`` operator and the dedicated ``TDI_2_0`` filename loader share the
 parser. Dotted metadata paths and list indices are reconstructed as nested
 dictionaries and lists, preserving the existing filename-loader convention.
+When a metadata value cannot be decoded, Stoner keeps its original
+representation as text and issues a warning identifying the metadata path.
 Metadata may be shorter or longer than the numerical data. Columns may also
 have different lengths: shorter columns are padded with masked cells up to
 the longest data column, including when one column is entirely empty.

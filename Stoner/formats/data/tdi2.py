@@ -7,8 +7,9 @@ dictionaries and lists are flattened into key-value pairs in the first column,
 and it uses Python type names rather than LabVIEW type descriptors.
 """
 
+import ast
 import re
-from asteval import Interpreter
+import warnings
 from typing import Any, Union
 from pathlib import Path
 
@@ -39,19 +40,31 @@ _ENTRY_RE = re.compile(
     re.VERBOSE,
 )
 
-literal_eval = Interpreter()
+
+class _NonFiniteLiterals(ast.NodeTransformer):
+    """Recognise the names emitted by repr() for non-finite floats."""
+
+    def visit_Name(self, node):  # pylint: disable=invalid-name
+        """Replace supported names with numeric constants."""
+        if node.id in {"inf", "nan"}:
+            return ast.copy_location(ast.Constant(float(node.id)), node)
+        return node
+
 
 def _parse_entry(entry: str):
     match = _ENTRY_RE.match(entry)
     if not match:
         raise ValueError(f"Invalid entry format: {entry}")
-    path, _typename, value_str = match.groups()
-
-    # Convert string to Python value safely
+    path, typename, value_str = match.groups()
     try:
-        value = literal_eval(value_str, show_errors=False, raise_errors=True)
-    except Exception as err:
-        raise ValueError(f"Invalid metadata value: {value_str}") from err
+        literal = ast.parse(value_str.lstrip(" \t"), mode="eval")
+        value = ast.literal_eval(_NonFiniteLiterals().visit(literal))
+    except (SyntaxError, ValueError, TypeError):
+        warnings.warn(
+            f"Unrecognised TDI 2.0 metadata value at {path!r} ({typename}). Preserving its representation as text.",
+            stacklevel=2,
+        )
+        value = value_str
     return path, value
 
 
@@ -257,9 +270,10 @@ def load_tdi2_format(new_data: Data, *args: Args, **kwargs: Kwargs) -> Data:
 
     Notes:
         Metadata and numerical columns may have different lengths. Missing numeric
-        cells are masked; metadata-only rows do not add data rows. Dotted paths
-        and list indices are reconstructed as dictionaries and lists. Parsing is
-        shared with the Data left-shift operator.
+        cells are masked. Metadata-only rows do not add data rows. Dotted paths
+        and list indices are reconstructed as dictionaries and lists. An
+        unrecognised metadata value is kept as text and emits a ``UserWarning``
+        identifying its path. The Data left-shift operator shares this parser.
     """
     filename, args, kwargs = get_filename(args, kwargs)
     if filename is None or not filename:

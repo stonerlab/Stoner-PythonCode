@@ -1,5 +1,6 @@
 """Check filename and stream loading of rectangular and ragged TDI exports."""
 
+import re
 from io import StringIO
 from pathlib import Path
 
@@ -79,18 +80,59 @@ def test_loader_rejects_invalid_tdi(text):
         assert not stream.closed
 
 
-@pytest.mark.parametrize("expression", ["missing_name", "1 / 0", "[1, 2"])
-def test_loader_rejects_invalid_metadata_value(expression):
-    """Reject evaluator errors rather than storing None or entering a debugger."""
-    with StringIO(f"TDI Format 2.0\tx\nentry{{float}}={expression}\t1\n") as stream:
-        with pytest.raises(StonerLoadError):
-            load_tdi2_format(Data(), stream)
+@pytest.mark.parametrize(
+    ("key", "type_name", "representation"),
+    [
+        ("entry", "float", "missing_name"),
+        ("entry", "float", "1 / 0"),
+        ("entry", "list", "[1, 2"),
+        ("entry", "NAType", "<NA>"),
+        ("entry", "identifier", "0001"),
+        ("outputs.details.timestamp", "datetime", "datetime.datetime(2026, 1, 2)"),
+    ],
+)
+def test_loader_retains_unrecognised_metadata(tmp_path, key, type_name, representation):
+    """Keep unreadable metadata as text through both normal loading paths."""
+    text = (
+        "TDI Format 2.0\tx\ty\n"
+        f"{key}{{{type_name}}}={representation}\t1\t\n"
+        "label{str}='002'\t2\t3\n"
+    )
+    source = tmp_path / "metadata.txt"
+    source.write_text(text, encoding="utf-8")
+    warning = rf"Unrecognised TDI 2\.0 metadata.*{re.escape(key)}"
+    with pytest.warns(UserWarning, match=warning):
+        loaded = Data(source)
+    assert loaded["Loaded as"] == "TDI_2_0"
+    with StringIO(text) as stream:
+        with pytest.warns(UserWarning, match=warning):
+            streamed = Data() << stream
         assert not stream.closed
+    for result in (loaded, streamed):
+        if key == "entry":
+            assert result[key] == representation
+            assert type(result[key]) is str
+        else:
+            assert result["outputs"] == {"details": {"timestamp": representation}}
+        assert result["label"] == "002"
+        assert result.shape == (2, 2)
+        np.testing.assert_equal(result.data[:, 0], [1, 2])
+        assert result.data.mask[0, 1]
+        assert result.data[1, 1] == 3
 
 
-def test_loader_preserves_none_and_nan_metadata():
-    """Distinguish valid None and non-finite values from evaluator failures."""
-    with StringIO("TDI Format 2.0\tx\nempty{NoneType}=None\t1\nmissing{float}=nan\t2\n") as stream:
+def test_loader_preserves_none_and_nonfinite_metadata():
+    """Read non-finite Python float representations in scalar and tuple metadata."""
+    with StringIO(
+        "TDI Format 2.0\tx\n"
+        "empty{NoneType}=None\t1\n"
+        "missing{float}=nan\t2\n"
+        "limits{tuple}=(-inf, inf)\t3\n"
+        "label{str}='nan'\t4\n"
+    ) as stream:
         loaded = load_tdi2_format(Data(), stream)
+        assert not stream.closed
     assert loaded["empty"] is None
     assert np.isnan(loaded["missing"])
+    assert loaded["limits"] == (-np.inf, np.inf)
+    assert loaded["label"] == "nan"
